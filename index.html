@@ -430,9 +430,18 @@ function playEffect(kind){
  }catch(e){}
 }
 function status(s){$("status").textContent=s}
-function updateAudio(){if(effectGain)effectGain.gain.value=soundEnabled?video.volume*.72:0;const on=soundEnabled&&!autoMuted&&!video.muted;sound.textContent=on?"🔊 音效":"🔇 音效";sound.setAttribute("aria-label",on?"關閉音效":"開啟音效");sound.setAttribute("aria-pressed",String(on));sound.title=on?"關閉音效":"開啟音效"}
+function updateAudio(){if(effectGain)effectGain.gain.value=soundEnabled?video.volume*.72:0;const on=soundEnabled&&video.volume>0;sound.textContent=on?"🔊 音效":"🔇 音效";sound.setAttribute("aria-label",on?"關閉音效":"開啟音效");sound.setAttribute("aria-pressed",String(on));sound.title=on?(autoMuted?"音效已開啟；若瀏覽器限制自動播放，輕觸影片即可播放聲音":"關閉音效"):"開啟音效"}
 function restartAudible(){if(video.volume===0){video.volume=.65;volume.value=.65}soundEnabled=true;autoMuted=false;video.pause();state="boot";intro()}
-sound.addEventListener("click",()=>{if(autoMuted||state==="blocked"){restartAudible();return}soundEnabled=!soundEnabled;if(soundEnabled&&video.volume===0){video.volume=.65;volume.value=.65}video.muted=!soundEnabled;updateAudio();if(state==="playing")video.play().catch(()=>{})});
+sound.addEventListener("click",()=>{
+ // Toggle the user's sound preference, not the browser's temporary autoplay mute.
+ soundEnabled=!(soundEnabled&&video.volume>0);
+ autoMuted=false;
+ if(!soundEnabled){video.muted=true;updateAudio();return}
+ if(video.volume===0){video.volume=.65;volume.value=.65}
+ if(state==="blocked"){restartAudible();return}
+ video.muted=false;updateAudio();
+ if(state==="playing")video.play().catch(()=>{if(soundEnabled){autoMuted=true;video.muted=true;updateAudio();video.play().catch(()=>{})}})
+});
 volume.addEventListener("input",()=>{video.volume=+volume.value;if(autoMuted&&video.volume>0){restartAudible();return}soundEnabled=video.volume>0;video.muted=!soundEnabled;updateAudio();if(soundEnabled&&state==="blocked")intro();else if(soundEnabled&&state==="playing")video.play().catch(()=>{})});video.addEventListener("volumechange",updateAudio);
 function actions(a={}){draw.hidden=!a.draw;replay.hidden=!a.replay}
 function resetEffect(){stopEffect();clearTimeout(drawTimer);clearTimeout(buttonTimer);ritual.hidden=true;ritual.className="ritual";cancelAnimationFrame(raf);const c=$("rain"),ctx=c.getContext("2d");if(ctx)ctx.clearRect(0,0,c.width,c.height)}
@@ -466,7 +475,7 @@ video.addEventListener("waiting",()=>{if(state==="playing")loading.hidden=false}
 video.addEventListener("ended",ready);
 video.addEventListener("error",()=>{if(state==="playing"||state==="loading"){++serial;settle()}});
 document.addEventListener("click",e=>{
- if(state==="playing"&&autoMuted&&!audio.contains(e.target))restartAudible();
+ if(state==="playing"&&soundEnabled&&autoMuted&&!audio.contains(e.target))restartAudible();
 });
 replay.addEventListener("click",intro);
 function choose(){let i;do{const v=new Uint32Array(1);if(window.crypto&&crypto.getRandomValues){crypto.getRandomValues(v);i=Math.floor(v[0]/4294967296*fortunes.length)}else i=Math.floor(Math.random()*fortunes.length)}while(i===last);last=i;return fortunes[i]}
